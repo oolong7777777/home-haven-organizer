@@ -1,5 +1,5 @@
 <view class="page">
-  <view style="padding:50rpx 12rpx"><view class="title">🏠 家物管家</view><view class="muted">让每件物品都有自己的位置</view></view>
+  <view style="padding:50rpx 12rpx"><view class="title">🏠 家里都有物品要理儿</view><view class="muted">让每件物品都有自己的位置</view></view>
   <view class="panel">
     <button class="primary" loading="{{busy}}" disabled="{{busy}}" bindtap="wechat">微信登录</button>
     <view class="divider"></view>

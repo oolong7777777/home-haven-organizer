@@ -1,1 +1,6 @@
-/* Shared page styles are defined in app.wxss. */
+.policy-heading {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #182941;
+  margin-top: 30rpx;
+}

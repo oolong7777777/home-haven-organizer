@@ -9,7 +9,7 @@
     "pages/relation-form/index"
   ],
   "window": {
-    "navigationBarTitleText": "家物管家",
+    "navigationBarTitleText": "家里都有物品要理儿",
     "navigationBarBackgroundColor": "#f6f7fb",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#f6f7fb"
