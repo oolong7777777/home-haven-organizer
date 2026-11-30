@@ -1,1 +1,0 @@
-Page({ openPrivacy() { wx.openPrivacyContract({ fail: () => wx.showToast({title:'请先在小程序后台配置用户隐私保护指引',icon:'none'}) }); } });

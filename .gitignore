@@ -7,6 +7,3 @@ server/database.sqlite-*
 .env.local
 *.log
 .DS_Store
-
-# WeChat developer-local settings
-miniprogram/project.private.config.json
