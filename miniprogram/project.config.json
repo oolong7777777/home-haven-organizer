@@ -2,7 +2,7 @@
   "description": "家物管家微信小程序",
   "miniprogramRoot": "./",
   "compileType": "miniprogram",
-  "appid": "touristappid",
+  "appid": "wx17e28ee643232a0d",
   "projectname": "home-haven",
   "setting": {
     "es6": true,
