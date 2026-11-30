@@ -8,7 +8,9 @@
     "es6": true,
     "minified": true,
     "enhance": true,
-    "urlCheck": true
+    "urlCheck": true,
+    "swc": false,
+    "disableSWC": true
   },
   "libVersion": "3.7.8",
   "packOptions": {

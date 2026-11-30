@@ -72,3 +72,9 @@ node --test miniprogram/tests/contracts.test.cjs
 ```bash
 npm test --prefix server
 ```
+
+## 开发者工具 SWC 运行时模块错误
+
+若 v2.02 或更新工具出现 `@swc/runtime/_array_with_holes.js is not defined` 等辅助模块缺失，本项目通过 `project.config.json` 的 `setting.swc: false` 和 `setting.disableSWC: true` 切换编译路径，ES6 和增强编译仍保留。需要**完全退出并重启开发者工具**使配置生效，然后清除编译缓存并重新编译。若本地 `project.private.config.json` 中设置了相反的 SWC 选项，也需同步修改；不要删除其他本地配置。不需要安装 SWC npm 依赖或重新部署 Render。
+
+配置方式参见[腾讯官方说明](https://cloud.tencent.cn/document/product/1007/112653)的“新版微信开发者工具默认 SWC 编译及关闭方法”。本修复已检查 JSON 格式，仍需在实际开发者工具中复验。
