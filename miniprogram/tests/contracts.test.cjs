@@ -41,6 +41,7 @@ test('scanner parses existing website QR and native code scene',()=>{
 });
 test('every configured page has native source files',()=>{
   const config=JSON.parse(source('app.json'));
-  for(const page of config.pages)for(const extension of ['.js','.wxml'])assert.ok(fs.existsSync(path.join(root,page+extension)),page+extension);
+  for(const page of config.pages)for(const extension of ['.js','.json','.wxml','.wxss'])assert.ok(fs.existsSync(path.join(root,page+extension)),page+extension);
+  for(const page of config.pages)assert.doesNotThrow(()=>JSON.parse(source(page+'.json')));
   for(const tab of config.tabBar.list)assert.ok(config.pages.includes(tab.pagePath));
 });
