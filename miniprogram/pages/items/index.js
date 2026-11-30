@@ -66,8 +66,11 @@ Page({
     wx.scanCode({ onlyFromCamera: false, success: result => {
       const path = result.path || '', raw = result.result || '';
       let id = /(?:[?&](?:item|id|scene)=)([1-9][0-9]*)(?:&|$)/.exec(path)?.[1];
-      const origin = require('../../config').apiOrigin.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
-      if (!id) id = new RegExp('^' + origin + '/items/([1-9][0-9]*)(?:[?#].*)?$').exec(raw)?.[1];
+      const { apiOrigin, webOrigin } = require('../../config');
+      for (const origin of [apiOrigin, webOrigin].filter(Boolean)) {
+        const prefix = origin + '/items/';
+        if (!id && raw.startsWith(prefix)) id = /^([1-9][0-9]*)(?:[?#].*)?$/.exec(raw.slice(prefix.length))?.[1];
+      }
       if (!id) return api.error(new Error('请扫描本应用生成的物品码'));
       wx.navigateTo({ url: '/pages/edit/index?id=' + id });
     }, fail: err => { if (!/cancel/.test(err.errMsg || '')) api.error(new Error('无法识别，请重试')); } });

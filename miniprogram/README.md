@@ -1,6 +1,6 @@
 # 家物管家微信小程序（原生第一版）
 
-独立原生 WXML/WXSS/JavaScript 前端，与网页版共用 Express API、账号、房间权限和 Turso 数据。不需要前端 npm 构建，也没有 WebView。
+独立原生 WXML/WXSS/JavaScript 前端，使用独立部署的 Express 后端，与网页版共用 Turso 中的账号、房间和物品数据。不需要前端 npm 构建，也没有 WebView。
 
 ## 已编写的功能
 
@@ -15,9 +15,9 @@
 
 ## 在微信开发者工具中导入
 
-1. 下载仓库的 `codex/mobile-and-docker-setup` 分支，安装微信官方开发者工具。
+1. 下载仓库的 `codex/wechat-miniprogram` 分支，安装微信官方开发者工具。
 2. 导入本目录 `miniprogram`，已配置你的 AppID `wx17e28ee643232a0d`。开发者工具登录的微信必须在该小程序的开发成员中。
-3. 修改 `config.js` 的 `apiOrigin` 为后端 HTTPS 域名，不带末尾斜杠，不带 `/api`。默认是目前 Render 网站域名。
+3. `config.js` 的 `apiOrigin` 已配置为独立小程序后端 `https://home-haven-wechat.onrender.com`。`webOrigin` 保留原网站地址，用于识别以前打印的网页物品二维码。
 4. 原生项目无需“构建 npm”。基础库按项目配置或选择兼容的更新版本。
 5. 部署本分支后端，先用现有账号密码验证物品/房间数据，再验证微信绑定和微信登录。
 
@@ -25,7 +25,7 @@
 
 ## Render 环境变量
 
-保留已有数据库、初始化账号等变量，新增：
+小程序 Render 服务部署本分支；原 Web 服务继续部署 `codex/mobile-and-docker-setup`。小程序服务的 `TURSO_DATABASE_URL` 和 `TURSO_AUTH_TOKEN` 与 Web 服务保持一致，微信变量仅配置在小程序服务：
 
 | 变量 | 值 |
 | --- | --- |

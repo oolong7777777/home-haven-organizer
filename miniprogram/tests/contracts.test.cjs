@@ -33,8 +33,9 @@ test('accepting profile updates retains room and handles lost membership',()=>{
 test('scanner parses existing website QR and native code scene',()=>{
   let page,target,result={result:'https://home-haven-organizer.onrender.com/items/17'};
   const wx={scanCode:o=>o.success(result),navigateTo:o=>target=o.url};
-  new Function('require','Page','wx',source('pages/items/index.js'))(p=>p.includes('config')?{apiOrigin:'https://home-haven-organizer.onrender.com'}:{error(e){throw e;}},c=>page=c,wx);
+  new Function('require','Page','wx',source('pages/items/index.js'))(p=>p.includes('config')?{apiOrigin:'https://home-haven-wechat.onrender.com',webOrigin:'https://home-haven-organizer.onrender.com'}:{error(e){throw e;}},c=>page=c,wx);
   page.scan();assert.equal(target,'/pages/edit/index?id=17');
+  result={result:'https://home-haven-wechat.onrender.com/items/19'};page.scan();assert.equal(target,'/pages/edit/index?id=19');
   result={path:'pages/edit/index?scene=28'};page.scan();assert.equal(target,'/pages/edit/index?id=28');
   result={result:'https://untrusted.example/items/17'};assert.throws(()=>page.scan());
 });
