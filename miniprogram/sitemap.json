@@ -1,0 +1,1 @@
+{"desc":"Private room and item content is not indexed.","rules":[{"action":"disallow","page":"*"}]}

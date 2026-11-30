@@ -1,0 +1,21 @@
+<view class="page">
+  <view style="padding:50rpx 12rpx"><view class="title">🏠 家物管家</view><view class="muted">让每件物品都有自己的位置</view></view>
+  <view class="panel">
+    <button class="primary" loading="{{busy}}" disabled="{{busy}}" bindtap="wechat">微信登录</button>
+    <view class="divider"></view>
+    <view>{{mode === 'login' ? '登录已有网站账号' : '创建账号'}}</view>
+    <form bindsubmit="submit">
+      <label>用户名</label><input name="username" maxlength="32" placeholder="3–32 位英文、数字、点、短横线或下划线"/>
+      <label>密码</label><input name="password" password maxlength="128" placeholder="12–128 个字符"/>
+      <block wx:if="{{mode === 'register'}}">
+        <label>昵称</label><input name="display_name" maxlength="40" placeholder="你希望大家怎样称呼你"/>
+        <label>邀请码（可选）</label><input name="invite_code" placeholder="留空则创建自己的房间"/>
+      </block>
+      <checkbox-group bindchange="agree"><label class="small"><checkbox value="yes" checked="{{agree}}" color="#5947eb"/>我已阅读并同意隐私说明</label></checkbox-group>
+      <text class="link small" bindtap="privacy">查看隐私说明</text>
+      <view wx:if="{{error}}" class="error">{{error}}</view>
+      <button class="primary" form-type="submit" disabled="{{busy}}" loading="{{busy}}">{{mode === 'login' ? '登录' : '创建账号'}}{{binding ? '并绑定微信' : ''}}</button>
+    </form>
+    <view class="link" style="margin-top:24rpx" bindtap="toggle">{{mode === 'login' ? '没有账号？创建账号' : '已有账号？去登录'}}</view>
+  </view>
+</view>

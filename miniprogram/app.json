@@ -1,0 +1,39 @@
+{
+  "pages": [
+    "pages/items/index",
+    "pages/login/index",
+    "pages/edit/index",
+    "pages/relations/index",
+    "pages/account/index",
+    "pages/privacy/index",
+    "pages/relation-form/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "家物管家",
+    "navigationBarBackgroundColor": "#f6f7fb",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f6f7fb"
+  },
+  "tabBar": {
+    "color": "#7b8496",
+    "selectedColor": "#5947eb",
+    "backgroundColor": "#ffffff",
+    "list": [
+      {
+        "pagePath": "pages/items/index",
+        "text": "物品"
+      },
+      {
+        "pagePath": "pages/relations/index",
+        "text": "位置与分类"
+      },
+      {
+        "pagePath": "pages/account/index",
+        "text": "账号与房间"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

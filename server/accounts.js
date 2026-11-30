@@ -7,10 +7,13 @@ function problem(status, message) { return Object.assign(new Error(message), { s
 function text(value, max = 80) { return typeof value === 'string' ? value.trim().slice(0, max) : ''; }
 function passwordValid(value) { return typeof value === 'string' && value.length >= 12 && value.length <= 128; }
 function cookieToken(req) {
+  const authorization = req.headers.authorization;
+  if (authorization) return /^Bearer ([a-zA-Z0-9_-]{43})$/.exec(authorization)?.[1] || null;
   const value = (req.headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith('haven_session='))?.slice(14);
   return value && /^[a-zA-Z0-9_-]{43}$/.test(value) ? value : null;
 }
-function createAccounts(db, env = process.env) {
+function createAccounts(db, env = process.env, integrations = {}) {
+  const exchange = integrations.wechatExchange || require('./wechat').createWechatExchange(env);
   const dummyHash = hashPassword(randomBytes(32).toString('hex'));
   const listRooms = userId => db.prepare('SELECT h.id, h.name, m.role FROM households h JOIN memberships m ON m.household_id = h.id WHERE m.user_id = ? ORDER BY h.created_at, h.id').all(userId);
   async function limit(key, maximum) {
@@ -43,7 +46,8 @@ function createAccounts(db, env = process.env) {
     const token = randomBytes(32).toString('base64url');
     await db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at, active_household_id) VALUES (?, ?, ?, ?)').run(digest(token), userId, Date.now() + SESSION_MS, roomId);
     setCookie(req, res, token);
-    return info({ ...(await db.prepare('SELECT id, username, display_name FROM users WHERE id = ?').get(userId)), active_household_id: roomId });
+    const account = await info({ ...(await db.prepare('SELECT id, username, display_name FROM users WHERE id = ?').get(userId)), active_household_id: roomId });
+    return req.miniProgram ? { ...account, token, expires_at: Date.now() + SESSION_MS } : account;
   }
   async function register(req, res) {
     await limit(`register:${req.ip}`, 10);
@@ -100,6 +104,32 @@ function createAccounts(db, env = process.env) {
     setCookie(req, res, '', 0);
     res.json({ success: true });
   }
+
+  async function wechatLogin(req, res) {
+    await limit('wechat-login:' + req.ip, 30);
+    const identity = await exchange(req.body.code);
+    const link = await db.prepare('SELECT user_id FROM wechat_accounts WHERE app_id = ? AND open_id = ?').get(identity.appId, identity.openId);
+    if (!link) return res.json({ binding_required: true });
+    const rooms = await listRooms(link.user_id);
+    req.miniProgram = true;
+    res.json(await issue(req, res, link.user_id, rooms[0]?.id || null));
+  }
+  async function wechatBind(req, res) {
+    const user = await session(req);
+    await limit('wechat-bind:' + user.id, 10);
+    const identity = await exchange(req.body.code);
+    const link = await db.prepare('SELECT user_id FROM wechat_accounts WHERE app_id = ? AND open_id = ?').get(identity.appId, identity.openId);
+    if (link && link.user_id !== user.id) throw problem(409, '此微信已绑定其他账号');
+    const existing = await db.prepare('SELECT open_id FROM wechat_accounts WHERE app_id = ? AND user_id = ?').get(identity.appId, user.id);
+    if (existing && existing.open_id !== identity.openId) throw problem(409, '当前账号已绑定其他微信');
+    try {
+      await db.prepare('INSERT OR IGNORE INTO wechat_accounts (app_id, open_id, user_id) VALUES (?, ?, ?)').run(identity.appId, identity.openId, user.id);
+    } catch { throw problem(409, '绑定状态已变化，请重新登录后重试'); }
+    const saved = await db.prepare('SELECT user_id FROM wechat_accounts WHERE app_id = ? AND open_id = ?').get(identity.appId, identity.openId);
+    if (saved?.user_id !== user.id) throw problem(409, '此微信已绑定其他账号');
+    res.json({ success: true });
+  }
+
   async function updateProfile(req, res) {
     const user = await session(req);
     const value = req.body.display_name;
@@ -216,6 +246,6 @@ function createAccounts(db, env = process.env) {
     try { req.room = await room(req.account.id, requested || req.account.active_household_id); }
     catch (err) { err.code = 'ROOM_UNAVAILABLE'; throw err; }
   }
-  return { session, info, room, listRooms, register, login, logout, updateProfile, changePassword, createRoom, switchRoom, joinRoom, invite, members, editRoom, removeMember, deleteRoom, authorize };
+  return { session, info, room, listRooms, wechatLogin, wechatBind, register, login, logout, updateProfile, changePassword, createRoom, switchRoom, joinRoom, invite, members, editRoom, removeMember, deleteRoom, authorize };
 }
 module.exports = { createAccounts, problem };

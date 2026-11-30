@@ -4,7 +4,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "test": "node --test accounts.test.js database.test.js migration.test.js"
+    "test": "node --test accounts.test.js database.test.js migration.test.js miniprogram.test.js ../miniprogram/tests/contracts.test.cjs"
   },
   "engines": {
     "node": ">=24.0.0"
