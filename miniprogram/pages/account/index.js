@@ -27,7 +27,11 @@ Page({
     wx.showModal({title:'删除整个房间',content:'物品、照片、位置和分类都将永久删除。输入完整房间名称确认：'+this.data.managed.name,editable:true,placeholderText:'完整房间名称',confirmColor:'#df3e4c',success:r=>{if(r.confirm)this.run(async()=>{getApp().accept(await api.request('/rooms/'+this.data.managed.id,'DELETE',{confirm_name:r.content}));this.setData({managed:null,members:[]});await this.load();});}});
   },
   async bind(){await this.run(async()=>{await api.request('/mini/auth/bind','POST',{code:await api.wechatCode()});wx.showToast({title:'微信绑定成功'});});},
-  async password(e){await this.run(async()=>{getApp().accept(await api.request('/mini/auth/password','POST',e.detail.value));wx.showToast({title:'密码已修改'});});},
+  async password(e){await this.run(async()=>{
+    const body={...e.detail.value};
+    if(this.data.account.user.has_password===false)body.code=await api.wechatCode();
+    getApp().accept(await api.request('/mini/auth/password','POST',body));await this.load();wx.showToast({title:'密码已保存'});
+  });},
   logout(){wx.showModal({title:'退出登录？',success:r=>{if(r.confirm)this.run(async()=>{await api.request('/auth/logout','POST',{});getApp().clear();wx.reLaunch({url:'/pages/login/index'});});}});},
   privacy(){wx.navigateTo({url:'/pages/privacy/index'});}
 });

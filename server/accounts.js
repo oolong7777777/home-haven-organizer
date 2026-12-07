@@ -37,7 +37,8 @@ function createAccounts(db, env = process.env, integrations = {}) {
   }
   async function info(row) {
     const rooms = await listRooms(row.id);
-    return { user: { id: row.id, username: row.username, display_name: row.display_name }, rooms, activeRoom: rooms.find(r => r.id === row.active_household_id) || rooms[0] || null };
+    const credentials = await db.prepare('SELECT password_hash FROM users WHERE id = ?').get(row.id);
+    return { user: { id: row.id, username: row.username, display_name: row.display_name, has_password: credentials?.password_hash !== 'wechat-only' }, rooms, activeRoom: rooms.find(r => r.id === row.active_household_id) || rooms[0] || null };
   }
   function setCookie(req, res, value, maxAge = SESSION_MS) {
     res.cookie('haven_session', value, { httpOnly: true, secure: env.NODE_ENV === 'production' || req.secure, sameSite: 'lax', path: '/', maxAge });
@@ -108,8 +109,30 @@ function createAccounts(db, env = process.env, integrations = {}) {
   async function wechatLogin(req, res) {
     await limit('wechat-login:' + req.ip, 30);
     const identity = await exchange(req.body.code);
-    const link = await db.prepare('SELECT user_id FROM wechat_accounts WHERE app_id = ? AND open_id = ?').get(identity.appId, identity.openId);
-    if (!link) return res.json({ binding_required: true });
+    let link = await db.prepare('SELECT user_id FROM wechat_accounts WHERE app_id = ? AND open_id = ?').get(identity.appId, identity.openId);
+    if (!link && req.body.create_account !== true) return res.json({ binding_required: true });
+    if (!link) {
+      await limit('wechat-register:' + req.ip, 10);
+      const value = req.body.display_name;
+      if (value !== undefined && (typeof value !== 'string' || !value.trim() || value.trim().length > 40 || /[\u0000-\u001f\u007f]/u.test(value))) throw problem(400, '昵称需为 1–40 个字符，且不能包含控制字符');
+      const display = value === undefined ? '微信用户' : value.trim();
+      const userId = randomUUID(), home = randomUUID();
+      try {
+        // Unique WeChat identity and all new account data commit or roll back together.
+        await db.batch([
+          { sql: 'INSERT INTO users (id, username, display_name, password_hash) VALUES (?, ?, ?, ?)', args: [userId, 'wx_' + randomBytes(12).toString('hex'), display, 'wechat-only'] },
+          { sql: 'INSERT INTO households (id, name) VALUES (?, ?)', args: [home, '我的收纳房间'] },
+          { sql: "INSERT INTO memberships (user_id, household_id, role) VALUES (?, ?, 'owner')", args: [userId, home] },
+          ...categoryStatements(home),
+          { sql: 'INSERT INTO wechat_accounts (app_id, open_id, user_id) VALUES (?, ?, ?)', args: [identity.appId, identity.openId, userId] }
+        ]);
+      } catch (err) {
+        // A concurrent registration for the same verified identity may have won.
+        link = await db.prepare('SELECT user_id FROM wechat_accounts WHERE app_id = ? AND open_id = ?').get(identity.appId, identity.openId);
+        if (!link) throw err;
+      }
+      if (!link) link = { user_id: userId };
+    }
     const rooms = await listRooms(link.user_id);
     req.miniProgram = true;
     res.json(await issue(req, res, link.user_id, rooms[0]?.id || null));
@@ -142,7 +165,11 @@ function createAccounts(db, env = process.env, integrations = {}) {
     const current = await session(req);
     await limit(`password:${current.id}`, 10);
     const user = await db.prepare('SELECT password_hash FROM users WHERE id = ?').get(current.id);
-    if (typeof req.body.current_password !== 'string' || req.body.current_password.length > 128 || !await verifyPassword(req.body.current_password, user.password_hash)) throw problem(400, '当前密码不正确');
+    if (user.password_hash === 'wechat-only') {
+      const identity = await exchange(req.body.code);
+      const link = await db.prepare('SELECT user_id FROM wechat_accounts WHERE app_id = ? AND open_id = ?').get(identity.appId, identity.openId);
+      if (link?.user_id !== current.id) throw problem(403, '微信身份与当前账号不匹配');
+    } else if (typeof req.body.current_password !== 'string' || req.body.current_password.length > 128 || !await verifyPassword(req.body.current_password, user.password_hash)) throw problem(400, '当前密码不正确');
     if (!passwordValid(req.body.new_password)) throw problem(400, '新密码需为 12–128 个字符');
     const hash = await hashPassword(req.body.new_password);
     await db.batch([{ sql: 'UPDATE users SET password_hash = ? WHERE id = ?', args: [hash, current.id] }, { sql: 'DELETE FROM sessions WHERE user_id = ?', args: [current.id] }]);

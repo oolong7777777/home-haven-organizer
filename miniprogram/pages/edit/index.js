@@ -66,7 +66,8 @@ Page({
     try{
       const saved=await api.request('/items'+(this.id?'/'+this.id:''),this.id?'PUT':'POST',draft,this.data.roomId);
       this.id=String(saved.id); this.photoData=undefined;
-      this.setData({id:saved.id,dirty:false});wx.showToast({title:'已保存'});
+      this.setData({id:saved.id,dirty:false});
+      wx.switchTab({url:'/pages/items/index',success:()=>wx.showToast({title:'已保存'})});
     }catch(e){this.setData({error:e.message});}finally{this.setData({saving:false});}
   },
   async code(){

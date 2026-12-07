@@ -45,3 +45,66 @@ test('every configured page has native source files',()=>{
   for(const page of config.pages)assert.doesNotThrow(()=>JSON.parse(source(page+'.json')));
   for(const tab of config.tabBar.list)assert.ok(config.pages.includes(tab.pagePath));
 });
+
+function pageFrom(file,api,wx){
+  let page;
+  new Function('require','Page','wx','getApp',source(file))(
+    p=>p.includes('inventory')?require('../utils/inventory'):api,
+    value=>page=value,wx,()=>({globalData:{}})
+  );
+  page.setData=function(patch){Object.assign(this.data,patch);};
+  return page;
+}
+test('stock alerts include zero quantity and expiry boundaries independently',()=>{
+  const inventory=require('../utils/inventory'),apiModule={exports:{}};
+  new Function('require','module',source('utils/api.js'))(()=>({apiOrigin:'https://example.com'}),apiModule);
+  const expiry=apiModule.exports.expiry;
+  const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+  const plus=days=>new Date(Date.parse(today+'T00:00:00Z')+days*86400000).toISOString().slice(0,10);
+  const rows=[{id:1,quantity:0,expires_on:null},{id:2,quantity:1,expires_on:today},{id:3,quantity:2,expires_on:plus(30)},{id:4,quantity:0,expires_on:plus(-1)},{id:5,quantity:1,expires_on:plus(31)}];
+  assert.deepEqual(inventory.counts(rows,expiry),{empty:2,soon:2,expired:1});
+  const decorated=rows.map(i=>({...i,...expiry(i.expires_on)}));
+  assert.deepEqual(decorated.filter(i=>inventory.matchesAlert(i,'expired')).map(i=>i.id),[4]);
+  assert.deepEqual(inventory.placement(rows,1,4),{after_id:4});assert.deepEqual(inventory.placement(rows,4,1),{before_id:1});assert.equal(inventory.placement(rows,1,1),null);
+});
+test('quantity changes require confirmation and send the original quantity',async()=>{
+  let confirmed=false,calls=0,body,scope,message;
+  const api={request:async(path,method,data,room)=>{calls++;body=data;scope=room;return {quantity:0};},expiry:()=>({expiryTone:'permanent'}),error(e){throw e;}};
+  const wx={showModal:o=>{message=o.content;o.success({confirm:confirmed});},showToast(){}};
+  const page=pageFrom('pages/items/index.js',api,wx);page.onLoad();
+  page.setData({roomId:'room-a'});page.allItems=[{id:7,name:'奶粉',quantity:1,unit:'罐'}];page.roomItems=page.allItems.slice();
+  const event={currentTarget:{dataset:{id:7,delta:-1}}};
+  await page.quantity(event);assert.equal(calls,0);assert.equal(page.allItems[0].quantity,1);
+  confirmed=true;await page.quantity(event);
+  assert.equal(calls,1);assert.deepEqual(body,{delta:-1,expected_quantity:1});assert.equal(scope,'room-a');
+  assert.match(message,/耗尽/);assert.equal(page.data.counts.empty,1);assert.equal(page.allItems[0].quantity,0);
+});
+test('saving an item returns to Items only on success and retains failed drafts',async()=>{
+  let fail=false,switches=0;
+  const api={request:async()=>{if(fail)throw new Error('offline');return {id:7};},error(e){throw e;}};
+  const wx={switchTab:o=>{assert.equal(o.url,'/pages/items/index');switches++;o.success();},showToast(){}};
+  const page=pageFrom('pages/edit/index.js',api,wx);page.setData({roomId:'room-a'});page.data.draft.name='鼠标';
+  await page.save();assert.equal(switches,1);
+  fail=true;page.data.draft.name='鼠标新版';await page.save();
+  assert.equal(switches,1);assert.equal(page.data.draft.name,'鼠标新版');assert.equal(page.data.error,'offline');
+});
+test('drag cancellation does not persist and a completed drop sends one scoped move',async()=>{
+  let calls=0,placement,room;
+  const api={request:async(path,method,body,scope)=>{calls++;placement=body;room=scope;},error(e){throw e;}};
+  const page=pageFrom('pages/items/index.js',api,{showToast(){}});page.onLoad();page.load=async()=>{};
+  page.setData({roomId:'room-a',items:[{id:1},{id:2},{id:3}]});
+  page.drag={active:true,id:1,targetId:3,room:'room-a',generation:page.generation};
+  page.dragCancel();await page.dragEnd();assert.equal(calls,0);
+  page.drag={active:true,id:1,targetId:3,room:'room-a',generation:page.generation};
+  await page.dragEnd();assert.equal(calls,1);assert.deepEqual(placement,{after_id:3});assert.equal(room,'room-a');
+});
+test('first WeChat login chooses direct signup or existing account without auto creating',async()=>{
+  const requests=[];let switched=0,accepted;
+  const api={wechatCode:async()=>'fresh-code',request:async(path,method,body)=>{requests.push(body);return body.create_account?{user:{id:'new'},rooms:[],token:'new-token'}:{binding_required:true};}};
+  let page;
+  new Function('require','Page','wx','getApp',source('pages/login/index.js'))(()=>api,p=>page=p,{switchTab:()=>switched++},()=>({accept:value=>{accepted=value;}}));
+  page.setData=function(patch){Object.assign(this.data,patch);};page.data.agree=true;
+  await page.wechat();assert.equal(page.data.needsChoice,true);assert.equal(requests[0].create_account,undefined);assert.equal(switched,0);
+  page.linkAccount();assert.equal(page.data.binding,true);assert.equal(page.data.showAccount,true);
+  await page.createWechat();assert.equal(requests[1].create_account,true);assert.equal(accepted.user.id,'new');assert.equal(switched,1);
+});

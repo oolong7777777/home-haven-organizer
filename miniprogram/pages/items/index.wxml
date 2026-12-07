@@ -1,13 +1,20 @@
 <view class="page">
   <view class="between"><view class="title">我的物品</view><picker range="{{rooms}}" range-key="name" bindchange="room"><view class="pill">{{roomName || '选择房间'}} ▾</view></picker></view>
+  <view class="reminders">
+    <view class="reminder {{alertFilter === 'empty' ? 'selected' : ''}}" data-filter="empty" bindtap="filter"><view class="reminder-number">{{counts.empty}}</view><view>已耗尽</view></view>
+    <view class="reminder {{alertFilter === 'soon' ? 'selected' : ''}}" data-filter="soon" bindtap="filter"><view class="reminder-number">{{counts.soon}}</view><view>即将到期</view></view>
+    <view class="reminder {{alertFilter === 'expired' ? 'selected' : ''}}" data-filter="expired" bindtap="filter"><view class="reminder-number">{{counts.expired}}</view><view>已过期</view></view>
+  </view>
   <view class="row" style="margin:24rpx 0"><input class="grow" placeholder="搜索名称、位置、分类、描述、备注" value="{{q}}" bindinput="search"/><button size="mini" bindtap="scan">扫码</button></view>
   <view class="between" style="margin-bottom:22rpx"><text class="muted">共 {{items.length}} 件物品</text><button class="primary" size="mini" bindtap="add">＋ 添加物品</button></view>
   <view wx:if="{{error}}" class="error" bindtap="load">{{error}} · 点击重试</view>
   <view wx:if="{{loading && !loaded}}" class="empty">正在读取收纳数据…</view>
+  <view class="muted small" style="margin-bottom:18rpx">{{orderBusy ? '正在保存顺序…' : (q || alertFilter !== 'all') ? '当前为筛选结果，点击提醒可取消筛选；全部物品下支持拖动排序。' : '长按卡片左下角的拖动手柄调整顺序。'}}</view>
   <view class="grid">
-    <view wx:for="{{items}}" wx:key="id" class="card">
+    <view wx:for="{{items}}" wx:key="id" class="card {{dragId === item.id ? 'drag-source' : ''}} {{dropId === item.id && dragId !== item.id ? 'drop-target' : ''}}">
       <view class="media" data-id="{{item.id}}" bindtap="open">
         <image wx:if="{{item.image}}" src="{{item.image}}" mode="aspectFill"/><view wx:else class="placeholder">{{item.category_icon || '📦'}}</view>
+        <view wx:if="{{!q && alertFilter === 'all' && !loading && !orderBusy}}" class="drag-handle" data-id="{{item.id}}" bindlongpress="dragStart" catchtouchmove="dragMove" bindtouchend="dragEnd" bindtouchcancel="dragCancel" catchtap="ignoreTap" aria-label="长按拖动排序">⠿</view>
         <text class="count">×{{item.quantity}}</text>
         <button class="more" size="mini" data-id="{{item.id}}" catchtap="menu">⋮</button>
       </view>
@@ -22,4 +29,7 @@
     </view>
   </view>
   <view wx:if="{{loaded && !loading && !items.length}}" class="empty">暂无匹配物品，点击“添加物品”开始收纳</view>
+  <view wx:if="{{dragId}}" class="drag-ghost" style="left:{{dragX}}px;top:{{dragY}}px;width:{{dragWidth}}px">
+    <image wx:if="{{dragImage}}" src="{{dragImage}}" mode="aspectFill"/><view wx:else class="drag-emoji">📦</view><view class="name">{{dragName}}</view><view class="small">松手放到高亮位置</view>
+  </view>
 </view>

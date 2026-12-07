@@ -64,9 +64,9 @@ function createApp(db, env = process.env, integrations = {}) {
   }));
   app.use('/api', wrap(async (req, res, next) => { await accounts.authorize(req); next(); }));
   // wx.request does not support PATCH; native aliases use the same validators and room authorization.
-  app.post('/api/mini/items/:id/quantity', wrap(async (req, res) => res.json(await data.changeQuantity(req.room.id, req.params.id, req.body.delta))));
+  app.post('/api/mini/items/:id/quantity', wrap(async (req, res) => res.json(await data.changeQuantity(req.room.id, req.params.id, req.body.delta, req.body.expected_quantity))));
   app.post('/api/mini/items/:id/order', wrap(async (req, res) => res.json(await data.moveItem(req.room.id, req.params.id, req.body))));
-  app.patch('/api/items/:id/quantity', wrap(async (req, res) => res.json(await data.changeQuantity(req.room.id, req.params.id, req.body.delta))));
+  app.patch('/api/items/:id/quantity', wrap(async (req, res) => res.json(await data.changeQuantity(req.room.id, req.params.id, req.body.delta, req.body.expected_quantity))));
   app.patch('/api/items/:id/order', wrap(async (req, res) => res.json(await data.moveItem(req.room.id, req.params.id, req.body))));
   for (const [resource, save] of [['categories', 'categorySave'], ['locations', 'locationSave'], ['items', 'itemSave']]) {
     app.get(`/api/${resource}`, wrap(async (req, res) => res.json(await data[resource](req.room.id, req.query))));

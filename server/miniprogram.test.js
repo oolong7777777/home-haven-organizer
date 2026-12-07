@@ -82,3 +82,50 @@ test('item codes use the configured mini-program environment and cache access to
   });
   assert.match(await generate(1),/^data:image\/png;base64,/);await generate(2);assert.equal(tokens,1);assert.equal(images,2);
 });
+
+test('direct WeChat signup is atomic, retry-safe and never replaces existing accounts',async t=>{
+  const db=createDatabase({DATABASE_PATH:':memory:'});await db.ready;
+  const used=new Set();
+  const server=createApp(db,{NODE_ENV:'test'},{
+    wechatExchange:async code=>{
+      if(typeof code!=='string'||!/^(new|other|existing)-[a-z0-9]+$/.test(code)||used.has(code))throw Object.assign(new Error('invalid code'),{status:400});
+      used.add(code);return {appId:'wx-direct',openId:code.split('-')[0]};
+    }
+  }).listen(0,'127.0.0.1');
+  await new Promise(resolve=>server.once('listening',resolve));
+  t.after(async()=>{await new Promise(resolve=>server.close(resolve));db.close();});
+  const base='http://127.0.0.1:'+server.address().port+'/api';
+  async function req(path,body,token,room,method='POST'){
+    const res=await fetch(base+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(room?{'X-Room-Id':room}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+    return {status:res.status,data:await res.json()};
+  }
+  const count=table=>db.prepare('SELECT COUNT(*) AS count FROM '+table).get().count;
+  assert.equal((await req('/mini/auth/wechat',{code:'forged',create_account:true,open_id:'new'})).status,400);
+  assert.equal(count('users'),0);
+  assert.equal((await req('/mini/auth/wechat',{code:'new-check'})).data.binding_required,true);
+  assert.equal(count('users'),0);
+  assert.equal((await req('/mini/auth/wechat',{code:'new-badname',create_account:true,display_name:'x'.repeat(41)})).status,400);
+  const results=await Promise.all([
+    req('/mini/auth/wechat',{code:'new-one',create_account:true,display_name:'小安'}),
+    req('/mini/auth/wechat',{code:'new-two',create_account:true,display_name:'小安'})
+  ]);
+  for(const r of results){assert.equal(r.status,200);assert.ok(r.data.token);assert.equal(r.data.user.has_password,false);}
+  assert.equal(results[0].data.user.id,results[1].data.user.id);
+  assert.equal(count('users'),1);assert.equal(count('households'),1);assert.equal(count('memberships'),1);assert.equal(count('categories'),6);assert.equal(count('wechat_accounts'),1);
+  const account=results[0].data,token=account.token,room=account.activeRoom.id;
+  assert.equal((await req('/mini/auth/wechat',{code:'new-three'})).data.user.id,account.user.id);
+  const saved=(await req('/items',{name:'奶粉',quantity:1},token,room)).data;
+  assert.equal((await req('/mini/items/'+saved.id+'/quantity',{delta:1,expected_quantity:1},token,room)).data.quantity,2);
+  assert.equal((await req('/mini/items/'+saved.id+'/quantity',{delta:-1,expected_quantity:1},token,room)).status,409);
+  assert.equal((await req('/mini/items/'+saved.id+'/quantity',{delta:-1,expected_quantity:-1},token,room)).status,400);
+  const details=await req('/items/'+saved.id+'/details',undefined,token,undefined,'GET');assert.equal(details.data.item.quantity,2);
+  const password='a secure new website password';
+  assert.equal((await req('/mini/auth/password',{new_password:password,code:'other-password'},token)).status,403);
+  const setPassword=await req('/mini/auth/password',{new_password:password,code:'new-password'},token);
+  assert.equal(setPassword.status,200);assert.equal(setPassword.data.user.has_password,true);
+  assert.equal((await req('/mini/auth/login',{username:account.user.username,password})).data.user.id,account.user.id);
+  const existing=(await req('/mini/auth/register',{username:'legacy',password})).data;
+  await req('/mini/auth/bind',{code:'existing-bind'},existing.token);
+  const signedIn=await req('/mini/auth/wechat',{code:'existing-create',create_account:true});
+  assert.equal(signedIn.data.user.id,existing.user.id);assert.equal(count('users'),2);
+});

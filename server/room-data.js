@@ -78,10 +78,13 @@ function createRoomData(db) {
     const paths = locationPaths(await locations(home));
     return rows.filter(item => matchesItem(item, filters.q, paths.get(String(item.location_id))));
   }
-  async function changeQuantity(home, id, delta) {
+  async function changeQuantity(home, id, delta, expected) {
     if (delta !== 1 && delta !== -1) throw problem(400, '数量调整必须为加一或减一');
+    if (expected !== undefined && (!Number.isSafeInteger(expected) || expected < 0)) throw problem(400, '原数量无效');
     await own('items', id, home);
-    const changed = await db.prepare('UPDATE items SET quantity = quantity + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND household_id = ? AND quantity + ? BETWEEN 0 AND 9007199254740991 RETURNING id').get(delta, id, home, delta);
+    if (expected !== undefined && (expected + delta < 0 || !Number.isSafeInteger(expected + delta))) throw problem(400, '数量不能小于 0 或超出支持范围');
+    const changed = await db.prepare('UPDATE items SET quantity = quantity + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND household_id = ? AND quantity + ? BETWEEN 0 AND 9007199254740991 AND (? IS NULL OR quantity = ?) RETURNING id').get(delta, id, home, delta, expected ?? null, expected ?? null);
+    if (!changed && expected !== undefined) throw problem(409, '数量已被其他成员修改，请刷新后重新确认');
     if (!changed) throw problem(400, '数量不能小于 0 或超出支持范围');
     return db.prepare(itemJoin + ' WHERE i.id = ? AND i.household_id = ?').get(id, home);
   }
