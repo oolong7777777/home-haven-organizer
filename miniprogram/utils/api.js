@@ -19,7 +19,9 @@ function request(path, method = 'GET', data, room) {
         if (res.data && res.data.code === 'ROOM_UNAVAILABLE') {
           wx.removeStorageSync('haven_room'); getApp().globalData.account = null;
         }
-        reject(new Error(res.data && res.data.error || '请求失败，请重试'));
+        const error = new Error(res.data && res.data.error || '请求失败，请重试');
+        error.status = res.statusCode; error.code = res.data && res.data.code;
+        reject(error);
       },
       fail() { reject(new Error('连接失败，请检查网络或稍后重试')); }
     });

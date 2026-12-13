@@ -129,3 +129,33 @@ test('direct WeChat signup is atomic, retry-safe and never replaces existing acc
   const signedIn=await req('/mini/auth/wechat',{code:'existing-create',create_account:true});
   assert.equal(signedIn.data.user.id,existing.user.id);assert.equal(count('users'),2);
 });
+
+test('code generation honors the caller environment and refreshes an expired token once',async()=>{
+  let tokens=0,images=0;
+  const generate=createWechatCode({WECHAT_APP_ID:'wx-test',WECHAT_APP_SECRET:'private',WECHAT_CODE_ENV:'develop'},async(url,options)=>{
+    if(String(url).includes('stable_token')){
+      tokens++;assert.equal(JSON.parse(options.body).force_refresh,tokens>1);
+      return {ok:true,json:async()=>({access_token:'private-'+tokens,expires_in:7200})};
+    }
+    const body=JSON.parse(options.body);assert.equal(body.env_version,'release');assert.equal(body.check_path,true);
+    images++;
+    if(images===1)return {ok:true,headers:{get:()=> 'application/json'},json:async()=>({errcode:42001,errmsg:'DO-NOT-LEAK'})};
+    return {ok:true,headers:{get:()=> 'image/png; charset=binary'},arrayBuffer:async()=>new Uint8Array([137,80,78,71]).buffer};
+  });
+  assert.match(await generate(7,'release'),/^data:image\/png;base64,/);
+  assert.equal(tokens,2);assert.equal(images,2);
+  await assert.rejects(()=>generate(7,'invalid'),{status:400});
+});
+test('code generation reports actionable errors without exposing upstream messages or credentials',async()=>{
+  const generate=createWechatCode({WECHAT_APP_ID:'wx-test',WECHAT_APP_SECRET:'secret'},async()=>({ok:true,json:async()=>({errcode:40164,errmsg:'secret raw upstream detail'})}));
+  await assert.rejects(()=>generate(7,'trial'),e=>e.code==='WECHAT_CODE_ERROR'&&e.wechatCode===40164&&e.message.includes('白名单')&&!e.message.includes('secret'));
+  await assert.rejects(()=>createWechatCode({})(7),e=>e.status===503&&e.code==='WECHAT_CODE_ERROR');
+});
+test('code generation rejects repeated token errors instead of retrying indefinitely',async()=>{
+  let calls=0;
+  const generate=createWechatCode({WECHAT_APP_ID:'wx-test',WECHAT_APP_SECRET:'secret'},async url=>{
+    if(String(url).includes('stable_token'))return {ok:true,json:async()=>({access_token:'token',expires_in:7200})};
+    calls++;return {ok:true,headers:{get:()=> 'application/json'},json:async()=>({errcode:40001})};
+  });
+  await assert.rejects(()=>generate(7,'trial'),{code:'WECHAT_CODE_ERROR'});assert.equal(calls,2);
+});

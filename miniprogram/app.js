@@ -1,8 +1,14 @@
+const itemCodes = require('./utils/item-code');
 App({
   globalData: { account: null, pendingItem: null },
-  onLaunch(options) {
-    const query = options.query || {};
-    if (/^[1-9][0-9]*$/.test(query.item || query.scene || '')) this.globalData.pendingItem = query.item || query.scene;
+  onLaunch(options) { this.rememberItem(options); },
+  onShow(options) {
+    // Scan re-entry can occur while the mini-program is already running.
+    if (options && [1011,1012,1013,1047,1048,1049].includes(Number(options.scene))) this.rememberItem(options);
+  },
+  rememberItem(options) {
+    const id = itemCodes.fromQuery(options && options.query);
+    if (id) this.globalData.pendingItem = id;
   },
   accept(account) {
     if (account.token) wx.setStorageSync('haven_token', account.token);

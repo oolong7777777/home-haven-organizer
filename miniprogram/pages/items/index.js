@@ -1,5 +1,6 @@
 const api = require('../../utils/api');
 const inventory = require('../../utils/inventory');
+const itemCodes = require('../../utils/item-code');
 Page({
   data: { items: [], rooms: [], roomName: '', roomId:'', q: '', alertFilter:'all', counts:{empty:0,soon:0,expired:0},
     loading:false, loaded:false, error:'', orderBusy:false, dragId:null, dropId:null, dragX:0,dragY:0,dragWidth:0,dragImage:'',dragName:'' },
@@ -16,6 +17,12 @@ Page({
   },
   async load() {
     if(!api.guard())return;
+    const pending=getApp().globalData.pendingItem;
+    if(pending){
+      getApp().globalData.pendingItem=null;
+      wx.navigateTo({url:'/pages/edit/index?id='+pending,fail:()=>{getApp().globalData.pendingItem=pending;api.error(new Error('无法打开物品，请重试扫码'));}});
+      return;
+    }
     const generation=++this.generation,q=this.data.q;this.dragCancel();
     this.setData({loading:true,error:''});
     try{
@@ -31,8 +38,6 @@ Page({
       this.allItems=rows.map(i=>({...i,...api.expiry(i.expires_on),locationLabel:paths.get(i.location_id)||'未指定位置',image:images.get(i.id)&&images.get(i.id).url===i.photo_url?images.get(i.id).image:''}));
       this.setData({rooms:account.rooms,roomId:room.id,roomName:room.name,loaded:true,loading:false});
       this.renderItems();
-      const pending=getApp().globalData.pendingItem;
-      if(pending){getApp().globalData.pendingItem=null;wx.navigateTo({url:'/pages/edit/index?id='+pending});return;}
       for(let offset=0;offset<this.allItems.length;offset+=4){
         if(generation!==this.generation)return;
         await Promise.all(this.allItems.slice(offset,offset+4).map(async item=>{
@@ -159,13 +164,8 @@ Page({
   },
   scan() {
     wx.scanCode({ onlyFromCamera: false, success: result => {
-      const path = result.path || '', raw = result.result || '';
-      let id = /(?:[?&](?:item|id|scene)=)([1-9][0-9]*)(?:&|$)/.exec(path)?.[1];
       const { apiOrigin, webOrigin } = require('../../config');
-      for (const origin of [apiOrigin, webOrigin].filter(Boolean)) {
-        const prefix = origin + '/items/';
-        if (!id && raw.startsWith(prefix)) id = /^([1-9][0-9]*)(?:[?#].*)?$/.exec(raw.slice(prefix.length))?.[1];
-      }
+      const id = itemCodes.fromScan(result, [apiOrigin, webOrigin]);
       if (!id) return api.error(new Error('请扫描本应用生成的物品码'));
       wx.navigateTo({ url: '/pages/edit/index?id=' + id });
     }, fail: err => { if (!/cancel/.test(err.errMsg || '')) api.error(new Error('无法识别，请重试')); } });

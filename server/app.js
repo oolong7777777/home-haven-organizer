@@ -52,7 +52,8 @@ function createApp(db, env = process.env, integrations = {}) {
   app.get('/api/mini/items/:id/code', wrap(async (req, res) => {
     const user = await accounts.session(req);
     const details = await data.itemDetails(user.id, req.params.id);
-    res.json({ image: await itemCode(details.item.id), name: details.item.name });
+    const version = require('./wechat').wechatCodeVersion(env, req.query.env);
+    res.json({ image: await itemCode(details.item.id, version), name: details.item.name, env_version: version });
   }));
   app.get('/api/items/:id/details', wrap(async (req, res) => {
     const user = await accounts.session(req);
@@ -88,7 +89,7 @@ function createApp(db, env = process.env, integrations = {}) {
   if (fs.existsSync(clientDist)) { app.use(express.static(clientDist)); app.get('*', (req, res) => res.sendFile(path.join(clientDist, 'index.html'))); }
   app.use((err, req, res, next) => {
     if (!err.status || err.status >= 500) console.error('Request failed:', err.message);
-    res.status(err.status || 500).json({ error: err.status && err.status < 500 ? err.message : '操作失败，请稍后重试', ...(err.code === 'ROOM_UNAVAILABLE' ? { code: err.code } : {}) });
+    res.status(err.status || 500).json({ error: (err.status && err.status < 500) || err.code === 'WECHAT_CODE_ERROR' ? err.message : '操作失败，请稍后重试', ...(['ROOM_UNAVAILABLE', 'WECHAT_CODE_ERROR'].includes(err.code) ? { code: err.code } : {}) });
   });
   return app;
 }
