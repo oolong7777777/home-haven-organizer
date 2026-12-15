@@ -28,6 +28,7 @@ function wechatCodeVersion(env, requested) {
 function upstreamError(value) {
   const code = Number(value);
   const known = {
+    85412: '微信拒绝生成小程序码：个人主体尚未完成微信认证，请在微信公众平台完成微信认证后重试；已上传体验版不能替代微信认证',
     40164: '微信拒绝服务器访问，请在微信后台检查 API 调用 IP 白名单',
     40013: '微信 AppID 无效，请检查小程序服务配置',
     40125: '微信 AppSecret 无效，请检查小程序服务配置',

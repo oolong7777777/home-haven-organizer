@@ -159,3 +159,14 @@ test('code generation rejects repeated token errors instead of retrying indefini
   });
   await assert.rejects(()=>generate(7,'trial'),{code:'WECHAT_CODE_ERROR'});assert.equal(calls,2);
 });
+
+test('unverified personal entity error 85412 explains certification instead of version uploads',async()=>{
+  const generate=createWechatCode({WECHAT_APP_ID:'wx-test',WECHAT_APP_SECRET:'private-secret'},async url=>{
+    if(String(url).includes('stable_token'))return {ok:true,json:async()=>({access_token:'private-token',expires_in:7200})};
+    return {ok:true,headers:{get:()=> 'application/json'},json:async()=>({errcode:85412,errmsg:'personal entity not verified: private-upstream-detail'})};
+  });
+  await assert.rejects(()=>generate(7,'trial'),e=>
+    e.code==='WECHAT_CODE_ERROR'&&e.wechatCode===85412&&e.message.includes('微信认证')&&
+    !e.message.includes('private-upstream-detail')&&!e.message.includes('private-secret')&&!e.message.includes('private-token')
+  );
+});
