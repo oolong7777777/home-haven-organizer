@@ -12,7 +12,7 @@ test('native sessions, verified WeChat binding and private room access', async t
       if (!['alice','alice-again','alice-conflict','bob','bob-conflict'].includes(code) || exchanges.has(code)) throw Object.assign(new Error('invalid code'),{status:400});
       exchanges.add(code); return {appId:'wx-test',openId:code.startsWith('alice')?'openid-alice':'openid-bob'};
     },
-    wechatCode: async () => {codes++;return 'data:image/png;base64,ZmFrZQ==';}
+    itemQr: async id => {codes++;return {image:'data:image/png;base64,ZmFrZQ==',type:'qr',content:'https://home-haven-organizer.onrender.com/items/'+id};}
   }).listen(0,'127.0.0.1');
   await new Promise(resolve=>server.once('listening',resolve));
   t.after(async()=>{await new Promise(resolve=>server.close(resolve));db.close();});
@@ -46,7 +46,9 @@ test('native sessions, verified WeChat binding and private room access', async t
   assert.equal((await req('/mini/items/'+item.id+'/quantity','POST',{delta:1},bt,room)).status,403);
   assert.equal((await req('/items/'+item.id+'/details','GET',undefined,bt)).status,404);
   assert.equal((await req('/mini/items/'+item.id+'/code','GET',undefined,bt)).status,404);assert.equal(codes,0);
-  assert.equal((await req('/mini/items/'+item.id+'/code','GET',undefined,at)).status,200);assert.equal(codes,1);
+  const generated=await req('/mini/items/'+item.id+'/code','GET',undefined,at);
+  assert.equal(generated.status,200);assert.equal(codes,1);assert.equal(generated.data.type,'qr');
+  assert.equal(generated.data.content,'https://home-haven-organizer.onrender.com/items/'+item.id);
   assert.equal((await req('/mini/profile','POST',{display_name:'新的昵称'},at)).data.user.display_name,'新的昵称');
   const invite=(await req('/rooms/'+room+'/invites','POST',{},at)).data.code;
   assert.equal((await req('/rooms/join','POST',{invite_code:invite},bt)).status,200);
@@ -169,4 +171,19 @@ test('unverified personal entity error 85412 explains certification instead of v
     e.code==='WECHAT_CODE_ERROR'&&e.wechatCode===85412&&e.message.includes('微信认证')&&
     !e.message.includes('private-upstream-detail')&&!e.message.includes('private-secret')&&!e.message.includes('private-token')
   );
+});
+
+test('ordinary item QR is rendered without any WeChat configuration',async()=>{
+  const {createItemQr,itemUrl}=require('./item-qr');
+  let encoded,options;
+  const fake=createItemQr({},async(content,settings)=>{encoded=content;options=settings;return 'data:image/png;base64,AA==';});
+  const result=await fake(17);
+  assert.equal(encoded,'https://home-haven-organizer.onrender.com/items/17');
+  assert.equal(result.content,encoded);assert.equal(result.type,'qr');assert.equal(options.margin,4);
+  assert.equal(itemUrl(18,{ITEM_QR_WEB_ORIGIN:'https://example.com'}),'https://example.com/items/18');
+  assert.throws(()=>itemUrl(0,{}));assert.throws(()=>itemUrl(1,{ITEM_QR_WEB_ORIGIN:'http://example.com'}));
+  const real=await createItemQr({})(19);
+  assert.match(real.image,/^data:image\/png;base64,/);
+  const bytes=Buffer.from(real.image.split(',')[1],'base64');
+  assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
 });

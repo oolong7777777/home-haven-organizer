@@ -140,15 +140,15 @@ test('expired item sessions preserve the scanned item through login',async()=>{
   page.setData=function(patch){Object.assign(this.data,patch);};page.id='23';
   await page.load();assert.equal(app.globalData.pendingItem,'23');assert.equal(page.data.error,'expired');
 });
-test('code image uses the current mini-program environment and a local file for display and save',async()=>{
+test('ordinary QR image uses a local file for display and save without a version parameter',async()=>{
   let path,requested,saved,content;
   const api={request:async url=>{requested=url;return {image:'data:image/png;base64,AA=='};},error(e){throw e;}};
   const wx={env:{USER_DATA_PATH:'/user'},getAccountInfoSync:()=>({miniProgram:{envVersion:'trial'}}),
     getFileSystemManager:()=>({writeFileSync:(file,bytes,encoding)=>{path=file;content=bytes;assert.equal(encoding,'base64');},unlinkSync(){}}),
     saveImageToPhotosAlbum:o=>{saved=o.filePath;o.success();},showToast(){}};
   const page=pageFrom('pages/edit/index.js',api,wx);page.id='7';
-  await page.code();assert.equal(requested,'/mini/items/7/code?env=trial');
-  assert.equal(page.data.code,path);assert.equal(content,'AA==');assert.equal(page.data.codeVersion,'trial');
+  await page.code();assert.equal(requested,'/mini/items/7/code');
+  assert.equal(page.data.code,path);assert.equal(content,'AA==');assert.match(page.data.codeHint,/普通二维码/);
   await page.saveCode();assert.equal(saved,path);
 });
 test('scan login resumes item access before loading any default room',async()=>{

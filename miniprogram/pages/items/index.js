@@ -100,7 +100,7 @@ Page({
   menu(e) {
     if(this.drag||this.data.orderBusy||this.data.loading)return;
     const id=e.currentTarget.dataset.id,room=this.data.roomId;
-    wx.showActionSheet({itemList:['编辑物品 / 小程序码','移到最前','移到最后','删除物品'],success:async r=>{
+    wx.showActionSheet({itemList:['编辑物品 / 二维码','移到最前','移到最后','删除物品'],success:async r=>{
       if(!r.tapIndex)return this.open({currentTarget:{dataset:{id}}});
       this.setData({orderBusy:true});
       try{

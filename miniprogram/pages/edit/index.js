@@ -3,7 +3,7 @@ const api = require('../../utils/api');
 Page({
   data: { id: null, loading: true, saving: false, photoBusy: false, image: '', code: '', error: '', roomId: '', roomName: '',
     draft: { name:'', description:'', quantity:1, unit:'个', notes:'', expires_on:null, location_id:null, category_id:null },
-    locations:[], categories:[], locationIndex:0, categoryIndex:0, permanent:true, codeLoading:false, codeError:'', codeVersion:'', codeVersionLabel:'', dirty:false },
+    locations:[], categories:[], locationIndex:0, categoryIndex:0, permanent:true, codeLoading:false, codeError:'', codeHint:'', dirty:false },
   onLoad(options = {}) {
     this.id = itemCodes.fromQuery(options);
     if (!this.id && (options.id || options.item || options.scene)) {
@@ -101,21 +101,20 @@ Page({
     }catch(e){this.setData({error:e.message});}finally{this.setData({saving:false});}
   },
   async code(){
-    if(this.data.dirty)return api.error(new Error('请先保存物品再生成小程序码'));
+    if(this.data.dirty)return api.error(new Error('请先保存物品再生成二维码'));
     if(!this.id)return api.error(new Error('请先保存物品'));
     if(this.data.codeLoading)return;
     const requestedId=this.id,epoch=this.codeEpoch=(this.codeEpoch||0)+1;
-    const version=itemCodes.currentVersion(wx);
     this.setData({codeLoading:true,codeError:'',code:''});this.removeCodeFile();
     try{
-      const result=await api.request('/mini/items/'+requestedId+'/code?env='+version);
+      const result=await api.request('/mini/items/'+requestedId+'/code');
       if(this.id!==requestedId||this.codeEpoch!==epoch||this.data.dirty)return;
       const match=/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/]+={0,2})$/.exec(result.image||'');
       if(!match)throw new Error('生成的图片无效，请重新生成');
       const path=wx.env.USER_DATA_PATH+'/haven-code-'+requestedId+'-'+Date.now()+(match[1]==='jpeg'?'.jpg':'.png');
       wx.getFileSystemManager().writeFileSync(path,match[2],'base64');
       this.codeFile=path;
-      this.setData({code:path,codeVersion:version,codeVersionLabel:{develop:'开发版：仅开发成员可使用',trial:'体验版：需先添加为体验成员',release:'正式版：需已发布对应版本'}[version]});
+      this.setData({code:path,codeHint:'普通二维码：请用本小程序物品页的“扫码”打开，访问仍需房间成员权限。'});
     }catch(e){
       if(this.codeEpoch!==epoch)return;
       if(e.status===401)getApp().globalData.pendingItem=requestedId;
@@ -123,7 +122,7 @@ Page({
     }finally{if(this.codeEpoch===epoch)this.setData({codeLoading:false});}
   },
   async saveCode(){
-    if(!this.codeFile||!this.data.code)return api.error(new Error('请先生成小程序码'));
+    if(!this.codeFile||!this.data.code)return api.error(new Error('请先生成二维码'));
     try{
       await new Promise((resolve,reject)=>wx.saveImageToPhotosAlbum({filePath:this.codeFile,success:resolve,fail:()=>reject(new Error('保存失败，请检查微信隐私授权和相册权限后重试'))}));
       wx.showToast({title:'已保存到相册'});

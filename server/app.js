@@ -10,7 +10,7 @@ function createApp(db, env = process.env, integrations = {}) {
   app.set('trust proxy', 1);
   const accounts = createAccounts(db, env, integrations);
   const data = createRoomData(db);
-  const itemCode = integrations.wechatCode || require('./wechat').createWechatCode(env);
+  const itemCode = integrations.itemQr || require('./item-qr').createItemQr(env);
   app.get('/healthz', (req, res) => res.json({ ok: true }));
   app.use('/api', (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -52,8 +52,7 @@ function createApp(db, env = process.env, integrations = {}) {
   app.get('/api/mini/items/:id/code', wrap(async (req, res) => {
     const user = await accounts.session(req);
     const details = await data.itemDetails(user.id, req.params.id);
-    const version = require('./wechat').wechatCodeVersion(env, req.query.env);
-    res.json({ image: await itemCode(details.item.id, version), name: details.item.name, env_version: version });
+    res.json({ ...await itemCode(details.item.id), name: details.item.name });
   }));
   app.get('/api/items/:id/details', wrap(async (req, res) => {
     const user = await accounts.session(req);
@@ -89,7 +88,7 @@ function createApp(db, env = process.env, integrations = {}) {
   if (fs.existsSync(clientDist)) { app.use(express.static(clientDist)); app.get('*', (req, res) => res.sendFile(path.join(clientDist, 'index.html'))); }
   app.use((err, req, res, next) => {
     if (!err.status || err.status >= 500) console.error('Request failed:', err.message);
-    res.status(err.status || 500).json({ error: (err.status && err.status < 500) || err.code === 'WECHAT_CODE_ERROR' ? err.message : '操作失败，请稍后重试', ...(['ROOM_UNAVAILABLE', 'WECHAT_CODE_ERROR'].includes(err.code) ? { code: err.code } : {}) });
+    res.status(err.status || 500).json({ error: (err.status && err.status < 500) || ['WECHAT_CODE_ERROR', 'ITEM_QR_ERROR'].includes(err.code) ? err.message : '操作失败，请稍后重试', ...(['ROOM_UNAVAILABLE', 'WECHAT_CODE_ERROR', 'ITEM_QR_ERROR'].includes(err.code) ? { code: err.code } : {}) });
   });
   return app;
 }

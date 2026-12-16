@@ -19,7 +19,7 @@
     <view wx:if="{{error}}" class="error">{{error}}</view>
     <button class="primary" style="margin-top:28rpx" loading="{{saving}}" disabled="{{saving || photoBusy}}" bindtap="save">保存物品</button>
   </view>
-  <view wx:if="{{id}}" class="panel"><view>物品小程序码</view><view class="muted small">扫码后仍需登录并拥有该房间的访问权限。</view><button style="margin-top:18rpx" bindtap="code" loading="{{codeLoading}}" disabled="{{dirty || codeLoading}}">{{dirty ? '请先保存修改' : '生成 / 查看小程序码'}}</button><view wx:if="{{codeError}}" class="error" selectable>{{codeError}}</view><view wx:if="{{codeVersionLabel && code}}" class="muted small">{{codeVersionLabel}}</view><block wx:if="{{code}}"><image src="{{code}}" mode="widthFix" show-menu-by-longpress="{{true}}" style="width:100%"/><view style="text-align:center">{{draft.name}}</view><button bindtap="saveCode">保存到相册</button></block></view>
+  <view wx:if="{{id}}" class="panel"><view>物品二维码</view><view class="muted small">请先打开本小程序，再用物品页的“扫码”识别；查看物品仍需登录并拥有房间权限。</view><button style="margin-top:18rpx" bindtap="code" loading="{{codeLoading}}" disabled="{{dirty || codeLoading}}">{{dirty ? '请先保存修改' : '生成 / 查看二维码'}}</button><view wx:if="{{codeError}}" class="error" selectable>{{codeError}}</view><view wx:if="{{codeHint && code}}" class="muted small">{{codeHint}}</view><block wx:if="{{code}}"><image src="{{code}}" mode="widthFix" show-menu-by-longpress="{{true}}" style="width:100%"/><view style="text-align:center">{{draft.name}}</view><button bindtap="saveCode">保存到相册</button></block></view>
   </block>
   <view wx:else class="error">{{error}}</view>
   <canvas type="2d" id="photoCanvas" style="position:fixed;left:-2000px;top:-2000px;width:1000px;height:1000px"></canvas>
